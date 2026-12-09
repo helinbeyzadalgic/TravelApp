@@ -1,6 +1,8 @@
 import { Link } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 
+import { colors, fonts, fontSizes, spacing } from "../constants/theme";
+
 export default function Index() {
   return (
     <View style={styles.container}>
@@ -19,7 +21,21 @@ export default function Index() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
-  title: { fontSize: 22, fontWeight: "bold" },
-  link: { fontSize: 18, color: "blue" },
+  container: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.md,
+    backgroundColor: colors.background,
+  },
+  title: {
+    fontFamily: fonts.bold,
+    fontSize: fontSizes.xl,
+    color: colors.text,
+  },
+  link: {
+    fontFamily: fonts.semiBold,
+    fontSize: fontSizes.lg,
+    color: colors.primary,
+  },
 });
