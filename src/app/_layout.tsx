@@ -6,6 +6,8 @@ import {
 } from "@expo-google-fonts/inter";
 import { Stack } from "expo-router";
 
+import { Header } from "../components/Header";
+
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     Inter_400Regular,
@@ -17,5 +19,11 @@ export default function RootLayout() {
     return null;
   }
 
-  return <Stack />;
+  return (
+    <Stack
+      screenOptions={{
+        header: ({ back }) => <Header showBack={back !== undefined} />,
+      }}
+    />
+  );
 }
