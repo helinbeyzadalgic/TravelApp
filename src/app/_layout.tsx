@@ -8,6 +8,7 @@ import { Stack } from "expo-router";
 
 import { Header } from "../components/Header";
 import { AuthProvider, useAuth } from "../lib/auth";
+import { isProfileComplete } from "../lib/profile";
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -28,13 +29,14 @@ export default function RootLayout() {
 }
 
 function RootNavigator() {
-  const { session, isLoading } = useAuth();
+  const { session, profile, isLoading } = useAuth();
 
   if (isLoading) {
     return null;
   }
 
   const isSignedIn = session !== null;
+  const hasProfile = isProfileComplete(profile);
 
   return (
     <Stack
@@ -42,8 +44,8 @@ function RootNavigator() {
         header: ({ back }) => <Header showBack={back !== undefined} />,
       }}
     >
-      {/* Only for signed-in users */}
-      <Stack.Protected guard={isSignedIn}>
+      {/* Only for signed-in users with a complete profile */}
+      <Stack.Protected guard={isSignedIn && hasProfile}>
         <Stack.Screen name="index" />
         <Stack.Screen name="home" />
         <Stack.Screen name="plan" />
@@ -51,6 +53,10 @@ function RootNavigator() {
         <Stack.Screen name="local-trips" />
         <Stack.Screen name="host-trip" />
         <Stack.Screen name="chat" />
+      </Stack.Protected>
+
+      {/* For every signed-in user, so an incomplete profile can be filled in */}
+      <Stack.Protected guard={isSignedIn}>
         <Stack.Screen name="profile" />
       </Stack.Protected>
 
