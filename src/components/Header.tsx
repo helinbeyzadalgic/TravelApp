@@ -1,9 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors, fonts, fontSizes, spacing } from "../constants/theme";
+import { SideMenu } from "./SideMenu";
 
 type HeaderProps = {
   showBack: boolean;
@@ -11,12 +13,14 @@ type HeaderProps = {
 
 export function Header({ showBack }: HeaderProps) {
   const insets = useSafeAreaInsets();
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   function handleLeftPress() {
     if (showBack) {
       router.back();
+    } else {
+      setIsMenuOpen(true);
     }
-    // The side menu will open here in session 5.
   }
 
   return (
@@ -25,11 +29,13 @@ export function Header({ showBack }: HeaderProps) {
         <Ionicons name={showBack ? "chevron-back" : "menu"} size={26} color={colors.text} />
       </Pressable>
 
-    <Text style={styles.logo}>travelpal</Text>
+      <Text style={styles.logo}>travelpal</Text>
 
       <Pressable onPress={() => router.push("/chat")} hitSlop={8}>
         <Ionicons name="chatbubble-outline" size={24} color={colors.text} />
       </Pressable>
+
+      <SideMenu visible={isMenuOpen} onClose={() => setIsMenuOpen(false)} />
     </View>
   );
 }
@@ -48,5 +54,4 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.lg,
     color: colors.text,
   },
-  
 });
