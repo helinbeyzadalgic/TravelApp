@@ -1,4 +1,4 @@
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
@@ -27,6 +27,8 @@ export default function LocalTripsScreen() {
   const [acceptedCounts, setAcceptedCounts] = useState<Record<number, number>>({});
   // The status of my own request for each trip: { tripId: "pending" }
   const [myRequests, setMyRequests] = useState<Record<number, RequestStatus>>({});
+  // The id of my own request for each trip: { tripId: requestId } (to open the chat)
+  const [myRequestIds, setMyRequestIds] = useState<Record<number, number>>({});
   // Requests that travellers sent to the trips I host
   const [hostRequests, setHostRequests] = useState<JoinRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -64,11 +66,13 @@ export default function LocalTripsScreen() {
     // 3. My own requests (RLS also shows requests on trips I host, so filter by me)
     const { data: requests } = await supabase
       .from("join_requests")
-      .select("local_trip_id, status")
+      .select("id, local_trip_id, status")
       .eq("traveler_id", profile.id);
     const statuses: Record<number, RequestStatus> = {};
+    const requestIds: Record<number, number> = {};
     for (const request of requests ?? []) {
       statuses[request.local_trip_id] = request.status;
+      requestIds[request.local_trip_id] = request.id;
     }
 
     // 4. Requests on the trips I host, with each traveller's profile
@@ -86,6 +90,7 @@ export default function LocalTripsScreen() {
     setTrips(loaded);
     setAcceptedCounts(counts);
     setMyRequests(statuses);
+    setMyRequestIds(requestIds);
     setHostRequests(incoming);
     setIsLoading(false);
   }
@@ -99,14 +104,17 @@ export default function LocalTripsScreen() {
   );
 
   async function sendRequest(tripId: number, note: string) {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("join_requests")
-      .insert({ local_trip_id: tripId, message: note.trim() });
+      .insert({ local_trip_id: tripId, message: note.trim() })
+      .select("id")
+      .single();
     if (error) {
       setMessage(error.message);
       return;
     }
     setMyRequests({ ...myRequests, [tripId]: "pending" });
+    setMyRequestIds({ ...myRequestIds, [tripId]: data.id });
   }
 
   // Host: accept or reject a traveller
@@ -156,6 +164,7 @@ export default function LocalTripsScreen() {
           spotsLeft={trip.group_size - (acceptedCounts[trip.id] ?? 0)}
           match={matchPercent(trip.interests, profile?.interests ?? [])}
           requestStatus={myRequests[trip.id]}
+          myRequestId={myRequestIds[trip.id]}
           onSend={(note) => sendRequest(trip.id, note)}
           requests={hostRequests.filter((request) => request.local_trip_id === trip.id)}
           onAnswer={(requestId, answer) => answerRequest(trip, requestId, answer)}
@@ -165,12 +174,18 @@ export default function LocalTripsScreen() {
   );
 }
 
+// Open the chat of an accepted request
+function openChat(requestId: number) {
+  router.push({ pathname: "/chat", params: { requestId: String(requestId) } });
+}
+
 type TripCardProps = {
   trip: LocalTrip;
   isMine: boolean;
   spotsLeft: number;
   match: number;
   requestStatus: RequestStatus | undefined;
+  myRequestId: number | undefined;
   onSend: (note: string) => void;
   requests: JoinRequest[];
   onAnswer: (requestId: number, answer: RequestStatus) => void;
@@ -182,6 +197,7 @@ function TripCard({
   spotsLeft,
   match,
   requestStatus,
+  myRequestId,
   onSend,
   requests,
   onAnswer,
@@ -225,6 +241,10 @@ function TripCard({
         </Text>
         {statusText !== "" && <Text style={styles.statusText}>{statusText}</Text>}
       </View>
+
+      {requestStatus === "accepted" && myRequestId !== undefined && (
+        <Button title="Open chat" onPress={() => openChat(myRequestId)} />
+      )}
 
       {statusText === "" && !isWriting && (
         <Button title="Request to join" onPress={() => setIsWriting(true)} />
@@ -291,10 +311,15 @@ function RequestRow({ request, onAnswer }: RequestRowProps) {
             <Button title="Accept" onPress={() => onAnswer(request.id, "accepted")} />
           </View>
         </View>
+      ) : request.status === "accepted" ? (
+        <View style={styles.answerRow}>
+          <Text style={[styles.statusText, styles.flex]}>Accepted</Text>
+          <View style={styles.answerButton}>
+            <Button title="Chat" variant="secondary" onPress={() => openChat(request.id)} />
+          </View>
+        </View>
       ) : (
-        <Text style={styles.statusText}>
-          {request.status === "accepted" ? "Accepted" : "Declined"}
-        </Text>
+        <Text style={styles.statusText}>Declined</Text>
       )}
     </View>
   );
@@ -425,9 +450,13 @@ const styles = StyleSheet.create({
   },
   answerRow: {
     flexDirection: "row",
+    alignItems: "center",
     gap: spacing.sm,
   },
   answerButton: {
+    flex: 1,
+  },
+  flex: {
     flex: 1,
   },
 });
