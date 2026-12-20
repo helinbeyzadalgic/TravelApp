@@ -1,7 +1,9 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { TripMap } from "../components/TripMap";
 import { colors, fonts, fontSizes, radius, spacing } from "../constants/theme";
 import { supabase } from "../lib/supabase";
 
@@ -21,6 +23,8 @@ type Stop = {
   category: string | null;
   start_time: string | null; // "09:30:00"
   duration_minutes: number | null;
+  latitude: number | null;
+  longitude: number | null;
 };
 
 // "2026-12-20" + 1 day -> "Mon"
@@ -30,6 +34,17 @@ function weekdayOf(startDate: string, day: number) {
   return date.toLocaleDateString("en-US", { weekday: "short" });
 }
 
+// Open walking directions to a stop in the phone's own map app
+function openDirections(stop: Stop) {
+  if (stop.latitude === null || stop.longitude === null) return;
+  const destination = `${stop.latitude},${stop.longitude}`;
+  const url =
+    Platform.OS === "ios"
+      ? `https://maps.apple.com/?daddr=${destination}&dirflg=w`
+      : `https://www.google.com/maps/dir/?api=1&destination=${destination}&travelmode=walking`;
+  Linking.openURL(url);
+}
+
 export default function ItineraryScreen() {
   // The Plan screen sends the new trip's id. Without it we show the latest trip.
   const { tripId } = useLocalSearchParams<{ tripId?: string }>();
@@ -37,6 +52,7 @@ export default function ItineraryScreen() {
   const [trip, setTrip] = useState<Trip | null>(null);
   const [stops, setStops] = useState<Stop[]>([]);
   const [selectedDay, setSelectedDay] = useState(1);
+  const [focusedStopId, setFocusedStopId] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -50,7 +66,9 @@ export default function ItineraryScreen() {
       if (tripRow) {
         const { data: stopRows } = await supabase
           .from("trip_stops")
-          .select("id, day, position, name, description, category, start_time, duration_minutes")
+          .select(
+            "id, day, position, name, description, category, start_time, duration_minutes, latitude, longitude",
+          )
           .eq("trip_id", tripRow.id)
           .order("day")
           .order("position");
@@ -94,7 +112,10 @@ export default function ItineraryScreen() {
         {dayNumbers.map((day) => (
           <Pressable
             key={day}
-            onPress={() => setSelectedDay(day)}
+            onPress={() => {
+              setSelectedDay(day);
+              setFocusedStopId(null);
+            }}
             style={[styles.tab, selectedDay === day && styles.tabSelected]}
           >
             <Text style={[styles.tabText, selectedDay === day && styles.tabTextSelected]}>
@@ -104,22 +125,33 @@ export default function ItineraryScreen() {
         ))}
       </View>
 
+      <TripMap stops={dayStops} focusedStopId={focusedStopId} />
+
       <View style={styles.labelRow}>
         <Text style={styles.label}>DAY {selectedDay}</Text>
         <Text style={styles.label}>{dayStops.length} stops</Text>
       </View>
 
       {dayStops.map((stop) => (
-        <View key={stop.id} style={styles.stop}>
+        <Pressable
+          key={stop.id}
+          onPress={() => setFocusedStopId(stop.id)}
+          style={[styles.stop, focusedStopId === stop.id && styles.stopFocused]}
+        >
           <Text style={styles.time}>{stop.start_time?.slice(0, 5)}</Text>
           <View style={styles.stopText}>
-            <Text style={styles.stopName}>{stop.name}</Text>
+            <Text style={styles.stopName}>
+              {stop.position}. {stop.name}
+            </Text>
             <Text style={styles.muted}>
               {stop.duration_minutes} min · {stop.category}
             </Text>
             {stop.description && <Text style={styles.description}>{stop.description}</Text>}
           </View>
-        </View>
+          <Pressable onPress={() => openDirections(stop)} hitSlop={8}>
+            <Ionicons name="navigate-outline" size={22} color={colors.primary} />
+          </Pressable>
+        </Pressable>
       ))}
     </ScrollView>
   );
@@ -194,6 +226,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
+  },
+  stopFocused: {
+    backgroundColor: colors.surface,
   },
   time: {
     width: 56,
