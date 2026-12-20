@@ -426,3 +426,20 @@ $$;
 
 revoke execute on function public.accepted_count(bigint) from public, anon;
 grant execute on function public.accepted_count(bigint) to authenticated;
+
+
+-- Session 9: live chat
+-- Send new rows of the messages table to the app as they arrive (Supabase Realtime).
+-- Realtime still follows RLS: only the two chat members receive a message.
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'messages'
+  ) then
+    alter publication supabase_realtime add table public.messages;
+  end if;
+end
+$$;
