@@ -401,3 +401,28 @@ create policy "Users can read their own reports"
   on public.reports for select
   to authenticated
   using ((select auth.uid()) = reporter_id);
+
+-- Session 8: local trips
+-- 1. How long a local trip lasts, in hours
+alter table public.local_trips
+  add column if not exists duration_hours int not null default 3
+  check (duration_hours between 1 and 12);
+
+-- 2. How many travellers a host has accepted for a trip.
+-- Travellers can only read their own requests (RLS), so this function
+-- counts for them. It returns a number only, never who the people are.
+create or replace function public.accepted_count(trip_id bigint)
+returns int
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select count(*)::int
+  from public.join_requests
+  where local_trip_id = trip_id
+    and status = 'accepted';
+$$;
+
+revoke execute on function public.accepted_count(bigint) from public, anon;
+grant execute on function public.accepted_count(bigint) to authenticated;
