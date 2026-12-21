@@ -45,7 +45,8 @@ export default function LocalTripsScreen() {
       .select("*, host:profiles(full_name, birth_year, languages)")
       .gte("trip_date", todayText)
       .neq("status", "cancelled")
-      .order("trip_date");
+      .order("trip_date")
+      .order("start_time");
 
     if (error) {
       setMessage(error.message);
