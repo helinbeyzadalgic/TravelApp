@@ -1,56 +1,73 @@
-# Welcome to your Expo app 👋
+# travelpal
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+**travelpal** is a mobile app for travellers in Istanbul. It plans your days with AI, shows the route on a map, and connects you with volunteer locals who open small trips in their city. A traveller sends a request, the local accepts, and a chat opens so they can plan the meetup.
 
-## Get started
+Graduation project, MMF497 (December 2026).
 
-1. Install dependencies
+## Features
+
+- **Sign up and profile**: email sign-in, profile with birth year, nationality, languages and interests.
+- **AI trip planner**: pick dates, interests and pace; Google Gemini plans a day-by-day itinerary with real places.
+- **Map**: numbered stops and the route of each day; tap a stop to zoom in, or open walking directions in Apple Maps or Google Maps.
+- **Local trips**: locals open trips (date, time, meeting point, interests, group size). Travellers see a match score and send a join request.
+- **Requests**: hosts accept or decline requests; a trip is marked full when its last spot is taken.
+- **Live chat**: after a request is accepted, the traveller and the host chat in real time, with safety tips and the meetup details on screen.
+
+## Tech stack
+
+| Part | Technology |
+| --- | --- |
+| Mobile app | [Expo](https://expo.dev) (React Native, TypeScript), Expo Router |
+| Database and sign-in | [Supabase](https://supabase.com) (Postgres, Auth, Row Level Security, Realtime) |
+| AI | Google Gemini, called from a Supabase Edge Function |
+| Map | react-native-maps (Apple Maps on iOS, Google Maps on Android) |
+
+The Gemini API key never reaches the phone. The app calls the `generate-itinerary` Edge Function, which checks that the user is signed in and then calls Gemini with a key stored in Supabase Secrets.
+
+Every table is protected by Row Level Security: users only see their own trips, only the host and the traveller see a join request, and only the two people in an accepted request can read its chat.
+
+## Project structure
+
+```
+src/
+  app/          screens (each file is a route: home, plan, itinerary, local-trips, host-trip, chat, profile, login, sign-up)
+  components/   shared UI: Button, Card, Chip, Input, Header, SideMenu, TripMap
+  constants/    theme.ts (colors, fonts, spacing)
+  lib/          supabase client, auth context, profile and local trip helpers
+supabase/
+  schema.sql                          all tables, RLS policies and functions
+  functions/generate-itinerary/       Edge Function that asks Gemini for an itinerary
+```
+
+## Run it yourself
+
+You need Node.js, the Expo Go app on your phone and a free Supabase project.
+
+1. **Install**
 
    ```bash
    npm install
    ```
 
-2. Start the app
+2. **Database**: in the Supabase dashboard, open the SQL Editor and run `supabase/schema.sql`.
+
+3. **AI**: create a Gemini API key in Google AI Studio and save it in Supabase under Edge Functions > Secrets as `GEMINI_API_KEY`. Create an Edge Function named `generate-itinerary` with the code in `supabase/functions/generate-itinerary/index.ts`, and turn off "Verify JWT with legacy secret" (the function checks the user itself).
+
+4. **Environment**: create a `.env` file in the project root (it is not committed):
+
+   ```
+   EXPO_PUBLIC_SUPABASE_URL=https://<your-project>.supabase.co
+   EXPO_PUBLIC_SUPABASE_KEY=<your publishable key>
+   ```
+
+5. **Start**
 
    ```bash
    npx expo start
    ```
 
-In the output, you'll find options to open the app in a
+   Scan the QR code with your phone's camera (iPhone) or with Expo Go (Android).
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Author
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
-```
-
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Helin Beyza Dalgıç
